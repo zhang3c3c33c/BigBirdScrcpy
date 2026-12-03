@@ -1,0 +1,300 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>BigBirdScrcpy 投屏</title>
+    <link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+    <div class="container">
+        <h1>BigBirdScrcpy 投屏</h1>
+
+        <!-- Device List -->
+        <div class="section">
+            <h2>已连接设备 <button class="secondary" onclick="refreshDevices()" style="float:right; padding: 2px 8px; font-size: 0.8em;">刷新</button></h2>
+            <ul id="deviceList" class="device-list">
+                <li>加载中...</li>
+            </ul>
+        </div>
+
+        <!-- Wireless Connect -->
+        <div class="section">
+            <h2>无线连接</h2>
+            
+            <div class="tabs">
+                <button class="tab-btn active" onclick="showTab('connect', this)">直接连接</button>
+                <button class="tab-btn" onclick="showTab('pair', this)">配对新设备 (Android 11+)</button>
+            </div>
+
+            <!-- Tab: Connect -->
+            <div id="tab-connect" class="tab-content active">
+                <div class="form-group">
+                    <label>设备 IP 地址 和 端口</label>
+                    <div class="row">
+                        <input type="text" id="deviceIp" placeholder="例如 192.168.1.5">
+                        <input type="text" id="devicePort" placeholder="54321" style="width: 80px;">
+                        <button onclick="connectWireless()">连接</button>
+                    </div>
+                    <small style="color: #666; display: block; margin-top: 5px;">* 如果是 Android 11+ 无线调试，请填写主界面显示的端口。</small>
+                </div>
+            </div>
+
+            <!-- Tab: Pair -->
+            <div id="tab-pair" class="tab-content">
+                <div class="form-group">
+                    <label>配对信息 (在开发者选项-无线调试-使用配对码配对中查看)</label>
+                    <div class="row">
+                        <input type="text" id="pairIp" placeholder="IP地址">
+                        <input type="text" id="pairPort" placeholder="端口" style="width: 80px;">
+                        <input type="text" id="pairCode" placeholder="6位配对码">
+                        <button onclick="pairDevice()">配对</button>
+                    </div>
+                    <small style="color: #666; display: block; margin-top: 5px;">* 提示：请手动输入 IP 和端口。确保手机和电脑在同一 Wi-Fi 下。</small>
+                </div>
+            </div>
+        </div>
+
+        <!-- Launch Settings -->
+        <div class="section">
+            <h2>启动设置 
+                <span id="latencyDisplay" style="font-size: 0.8em; margin-left: 10px; color: #666; font-weight: normal; display: none;">(网络延迟: <span id="latencyValue">--</span>ms)</span>
+            </h2>
+
+            <div class="tabs">
+                <button class="tab-btn active" onclick="showTab('mirror', this)">屏幕镜像</button>
+                <button class="tab-btn" onclick="showTab('game', this)">游戏</button>
+                <button class="tab-btn" onclick="showTab('cinema', this)">观影/直播</button>
+                <button class="tab-btn" onclick="showTab('app', this)">单应用</button>
+                <button class="tab-btn" onclick="showTab('ai', this)">AI推理</button>
+                <button class="tab-btn" onclick="showTab('custom', this)">自定义</button>
+            </div>
+
+            <!-- Tab: Screen Mirroring Mode -->
+            <div id="tab-mirror" class="tab-content active">
+                <div class="form-group" style="padding: 15px; background: #f8f9fa; border-radius: 5px; color: #555;">
+                    <p style="margin: 0; font-weight: bold;">屏幕镜像模式：</p>
+                    <ul style="margin: 10px 0 0 20px; font-size: 0.9em;">
+                        <li>均衡模式：画质与延迟平衡，适合日常操作</li>
+                        <li>功能全开：支持键鼠控制、声音转发、剪贴板共享</li>
+                        <li>快捷键：
+                            <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 5px; margin-top: 5px; color: #444;">
+                                <span>鼠标中键 : 返回桌面</span>
+                                <span>鼠标右键 : 返回</span>
+                                <span>鼠标侧键 / Ctrl + s : 多任务</span>
+                                <span>Ctrl + o : 息屏镜像</span>
+                                <span>鼠标侧键 / Ctrl + n : 通知栏</span>
+                                <span>Ctrl + p : 电源键</span>
+                            </div>
+                        </li>
+                    </ul>
+                </div>
+                <div class="col">
+                    <div class="form-group">
+                        <label class="checkbox-label"><input type="checkbox" id="mirrorFullscreen"> 全屏显示</label>
+                        <label class="checkbox-label"><input type="checkbox" id="mirrorKeepWifiAwake"> 防Wifi休眠</label>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Tab: Game Mode -->
+            <div id="tab-game" class="tab-content">
+                <div class="form-group" style="padding: 15px; background: #f8f9fa; border-radius: 5px; color: #555;">
+                    <p style="margin: 0; font-weight: bold;">游戏模式：</p>
+                    <ul style="margin: 10px 0 0 20px; font-size: 0.9em;">
+                        <li>流畅低延迟优先，画质适中，默认静音且不可控制手机</li>
+                        <li>适合链接手柄等外设玩游戏、观战等场景</li>
+                        <li>可搭配作者另一个软件，实现电脑键鼠映射操作手机，游玩FPS游戏，QQ群：1090297830</li>
+                    </ul>
+                </div>
+                <div class="col">
+                    <div class="form-group">
+                        <label class="checkbox-label"><input type="checkbox" id="gameFullscreen" checked> 全屏显示</label>
+                        <label class="checkbox-label"><input type="checkbox" id="gameKeepWifiAwake" checked> 防Wifi休眠</label>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Tab: Cinema Mode -->
+            <div id="tab-cinema" class="tab-content">
+                <div class="form-group" style="padding: 15px; background: #f8f9fa; border-radius: 5px; color: #555;">
+                    <p style="margin: 0; font-weight: bold;">观影/直播模式：</p>
+                    <ul style="margin: 10px 0 0 20px; font-size: 0.9em;">
+                        <li>画质与声音优先，画面更清晰，音质更高，且不可控制手机</li>
+                        <li>画面与声音更平滑、卡顿更少，延迟略高</li>
+                        <li>适合观影，或捕获窗口进行直播</li>
+                    </ul>
+                </div>
+                <div class="col">
+                    <div class="form-group">
+                        <label class="checkbox-label"><input type="checkbox" id="cinemaFullscreen" checked> 全屏显示</label>
+                        <label class="checkbox-label"><input type="checkbox" id="cinemaKeepWifiAwake"> 防Wifi休眠</label>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Tab: Single App Mode -->
+            <div id="tab-app" class="tab-content">
+                <div class="form-group" style="padding: 15px; background: #f8f9fa; border-radius: 5px; color: #555;">
+                    <p style="margin: 0; font-weight: bold;">单应用模式：</p>
+                    <ul style="margin: 10px 0 0 20px; font-size: 0.9em;">
+                        <li>只镜像选定应用，像电脑上的独立窗口</li>
+                        <li>适合办公、演示或专注使用单个App</li>
+                        <li>可控制、带声音，体验更贴近原生</li>
+                    </ul>
+                </div>
+                <div class="form-group">
+                    <label>选择应用 <button class="secondary" onclick="refreshApps()" style="float:right; padding: 2px 8px; font-size: 0.8em;">刷新列表</button></label>
+                    <select id="appList">
+                        <option value="">请刷新并选择应用...</option>
+                    </select>
+                </div>
+                <div class="col">
+                    <div class="form-group">
+                        <label class="checkbox-label"><input type="checkbox" id="appFullscreen" checked> 全屏显示</label>
+                        <label class="checkbox-label"><input type="checkbox" id="appKeepWifiAwake"> 防Wifi休眠</label>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Tab: AI Inference Mode -->
+            <div id="tab-ai" class="tab-content" style="display: none;">
+                <div class="form-group" style="padding: 15px; background: #f8f9fa; border-radius: 5px; color: #555;">
+                    <p style="margin: 0; font-weight: bold;">AI推理模式：</p>
+                    <ul style="margin: 10px 0 0 20px; font-size: 0.9em;">
+                        <li>为AI识别优化的小窗投屏（默认居中裁剪320）</li>
+                        <li>可选更高帧率，稳定低抖动</li>
+                        <li>无声、不可控制、非全屏以保证稳定</li>
+                    </ul>
+                </div>
+                <div class="row">
+                    <div class="col">
+                        <div class="form-group">
+                            <label>最大帧率</label>
+                            <select id="aiMaxFps">
+                                <option value="60" selected>60 fps</option>
+                                <option value="90">90 fps</option>
+                                <option value="120">120 fps</option>
+                                <option value="144">144 fps</option>
+                                <option value="165">165 fps</option>
+                            </select>
+                        </div>
+                    </div>
+                    <div class="col">
+                        <div class="form-group">
+                            <label>画面裁剪</label>
+                            <div class="row">
+                                <input type="number" id="aiCropWidth" placeholder="宽" value="320" style="flex: 1;">
+                                <span style="padding: 10px;">x</span>
+                                <input type="number" id="aiCropHeight" placeholder="高" value="320" style="flex: 1;">
+                            </div>
+                            <small style="color: #666; margin-top: 5px; display: block;">* 不填表示不裁剪。填写后将居中裁剪到指定宽高。</small>
+                        </div>
+                    </div>
+                </div>
+                <div class="col">
+                    <div class="form-group">
+                        <label class="checkbox-label"><input type="checkbox" id="aiKeepWifiAwake"> 防Wifi休眠</label>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Tab: Custom Mode -->
+            <div id="tab-custom" class="tab-content">
+                <div class="row">
+                    <div class="col">
+                        <div class="form-group">
+                            <label>视频编码</label>
+                            <select id="videoCodec">
+                                <option value="h264">H.264 (兼容性好)</option>
+                                <option value="h265" selected>H.265 (带宽占用低)</option>
+                                <option value="av1">AV1 (高性能)</option>
+                            </select>
+                        </div>
+                    </div>
+                    <div class="col">
+                        <div class="form-group">
+                            <label>缓冲 (ms)</label>
+                            <input type="number" id="videoBuffer" value="50" placeholder="0">
+                            <small style="color: #666; margin-top: 5px; display: block;">* 0为无缓冲。增加缓冲可减少卡顿(建议50-100)。</small>
+                        </div>
+                    </div>
+                </div>
+                <div class="row">
+                    <div class="col">
+                        <div class="form-group">
+                            <label>比特率</label>
+                            <select id="bitrate">
+                                <option value="">默认</option>
+                                <option value="2M">2 Mbps (极低延迟)</option>
+                                <option value="4M">4 Mbps (流畅)</option>
+                                <option value="8M" selected>8 Mbps (均衡)</option>
+                                <option value="10M">10 Mbps</option>
+                                <option value="16M">16 Mbps</option>
+                                <option value="20M">20 Mbps</option>
+                            </select>
+                        </div>
+                    </div><div class="col">
+                        <div class="form-group">
+                            <label>最大帧率</label>
+                            <select id="maxFps">
+                                <option value="">默认 (60)</option>
+                                <option value="30">30 fps</option>
+                                <option value="60">60 fps</option>
+                                <option value="90">90 fps</option>
+                                <option value="120">120 fps</option>
+                            </select>
+                        </div>
+                    </div>
+                    <div class="col">
+                        <div class="form-group">
+                            <label>最大尺寸</label>
+                            <select id="maxSize">
+                                <option value="" selected>默认 (原生)</option>
+                                <option value="720">720</option>
+                                <option value="800">800</option>
+                                <option value="1024">1024</option>
+                                <option value="1080">1080</option>
+                                <option value="1280">1280</option>
+                                <option value="1440">1440</option>
+                                <option value="1920">1920</option>
+                                <option value="2560">2560</option>
+                            </select>
+                        </div>
+                    </div>
+                </div>
+                <div class="row">
+                    <div class="col">
+                        <div class="form-group">
+                            <label>画面裁剪</label>
+                            <div class="row">
+                                <input type="number" id="cropWidth" placeholder="宽" style="flex: 1;">
+                                <span style="padding: 10px;">x</span>
+                                <input type="number" id="cropHeight" placeholder="高" style="flex: 1;">
+                            </div>
+                        </div>
+                    </div>
+                </div>
+                <div class="col">
+                    <div class="form-group">
+                        <label class="checkbox-label"><input type="checkbox" id="customStayAwake" checked> 保持唤醒</label>
+                        <label class="checkbox-label"><input type="checkbox" id="customFullscreen"> 全屏显示</label>
+                        <label class="checkbox-label"><input type="checkbox" id="customKeepWifiAwake"> 防Wifi休眠</label>
+                        <label class="checkbox-label"><input type="checkbox" id="customEnableControl" checked> 允许控制</label>
+                        <label class="checkbox-label"><input type="checkbox" id="customAudio"> 转发声音 (需Android 11+)</label>
+                    </div>
+                </div>
+            </div>
+
+            <div class="row">
+                <button onclick="startScrcpy()" style="flex: 2;">启动</button>
+                <button onclick="stopScrcpy()" class="danger" style="flex: 1;">停止</button>
+            </div>
+        </div>
+
+        <div id="status" class="status">就绪</div>
+    </div>
+
+    <script src="js/app.js"></script>
+</body>
+</html>
